@@ -2,6 +2,7 @@ package org.example.accessbasededonnees.security;
 import io.jsonwebtoken.*;
 import org.example.accessbasededonnees.model.Profiles;
 import org.example.accessbasededonnees.util.RedisConnection;
+import org.example.accessbasededonnees.util.SecretKeyValidation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -16,7 +17,6 @@ import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
-
 
 @Component
 public class JwtProvider {
@@ -52,7 +52,6 @@ public class JwtProvider {
         initializeKeys();
     }
 
-
     private void initializeKeys() {
         if(jwtConfiguration.getSecretKey() != null && jwtConfiguration.getPreviousSecretKey() != null){
             this.currentSigningKey = createSigningKey(jwtConfiguration.getSecretKey());
@@ -63,20 +62,22 @@ public class JwtProvider {
     }
 
     private Key createSigningKey(String secretKey) {
-        byte[] keyBytes = Base64.getDecoder().decode(secretKey);
-        return new SecretKeySpec(keyBytes, "HmacSHA256");
+        SecretKeyValidation secretKeyValidation = new SecretKeyValidation();
+        if(secretKeyValidation.isValidSecretKey(secretKey)){
+            byte[] keyBytes = Base64.getDecoder().decode(secretKey);
+            return new SecretKeySpec(keyBytes, "HmacSHA256");
+        } else {
+            throw new IllegalArgumentException("Invalid Key") ;
+        }
     }
-
 
     Key getCurrentSigningKey() {
         return currentSigningKey;
     }
 
-
     Key getPreviousSigningKey() {
         return previousSigningKey;
     }
-
 
     public String createAccessToken(String email, List<Profiles> profiles, String tokenType) {
         manageExpirationDate(tokenType);

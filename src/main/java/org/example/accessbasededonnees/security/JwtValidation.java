@@ -1,5 +1,7 @@
 package org.example.accessbasededonnees.security;
 import io.jsonwebtoken.*;
+import org.example.accessbasededonnees.util.CharacterMatching;
+import org.example.accessbasededonnees.util.ExtractToken;
 import org.example.accessbasededonnees.util.ExtractTokenInformation;
 import org.example.accessbasededonnees.util.RedisConnection;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,9 +12,16 @@ import java.util.Date;
 
 @Component
 public class JwtValidation {
+
+    private static String TOKENHEADER =  "eyJhbGciOiJIUzI1NiJ9";
+
+
     private final RedisConnection redisConnection ;
+
     private final JwtConfiguration jwtConfiguration;
+
     private ExtractTokenInformation extractTokenInformation;
+
     private JwtProvider jwtProvider;
 
 
@@ -20,8 +29,7 @@ public class JwtValidation {
     public JwtValidation(RedisConnection redisConnection ,
                          JwtConfiguration jwtConfiguration ,
                          ExtractTokenInformation extractTokenInformation,
-                         JwtProvider jwtProvider
-                                  ){
+                         JwtProvider jwtProvider){
         this.redisConnection = redisConnection;
         this.jwtConfiguration = jwtConfiguration;
         this.extractTokenInformation=extractTokenInformation;
@@ -31,7 +39,8 @@ public class JwtValidation {
 
     public boolean isValidToken(String token) {
         boolean isValid  = false ;
-        if((redisContainsAccessToken(token) || redisContainsRefreshToken(token))
+        if(isValidTokenFormat(token) &&
+                (redisContainsAccessToken(token) || redisContainsRefreshToken(token))
                 && (!isTokenRevoked(token) && isValidIssueDate(token)) ){
             try {
                 jwtProvider.parseTokenWithKey(token, jwtProvider.getCurrentSigningKey());
@@ -84,6 +93,25 @@ public class JwtValidation {
         Date notBeforeFromRedis = new Date(notBeforeDate);
 
         return dateFromRedis.equals(extractTokenInformation.getIssueDate(token)) && notBeforeFromRedis.equals(extractTokenInformation.getIssueDate(token));
+    }
+
+
+    public boolean isValidTokenFormat(String theToken){
+        CharacterMatching characterMatching = new CharacterMatching() ;
+        String specialCharacter = "=";
+        String[] tokenparts =  theToken.split("\\.");
+        if(tokenparts.length == 2 || tokenparts.length > 3){
+            throw new IllegalArgumentException("A token must contain three parts : a header, a payload and a signature");
+        } else if(tokenparts.length == 1 && characterMatching.containsOnlyOneLetter(theToken) && theToken.endsWith(specialCharacter)) {
+            throw new IllegalArgumentException("This is certainly an attack. A token must contain three parts : a header, a payload and a signature");
+        } else if(tokenparts.length == 3){
+            String header = tokenparts[0] ;
+            String payload =  tokenparts[1];
+            if(header.equals(TOKENHEADER) && !payload.contains(specialCharacter)){
+                return true;
+            }
+        }
+        return false;
     }
 
 

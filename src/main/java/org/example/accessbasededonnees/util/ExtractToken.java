@@ -1,6 +1,5 @@
 package org.example.accessbasededonnees.util;
 
-import org.springframework.stereotype.Component;
 
 import java.util.NoSuchElementException;
 
